@@ -1,0 +1,15 @@
+{
+  "id": "badlion-screenshot-copy",
+  "name": "Badlion Screenshot COPY fix",
+  "version": "${version}",
+  "clients": ["blc"],
+  "description": {
+    "zh-CN": "修复 Badlion Client 截图的 [COPY] 功能不可用问题：直接在游戏 JVM 内将截图写入系统剪贴板，不启动 PowerShell，也不依赖 Xelun 的 Electron 宿主。",
+    "en": "Fixes the Badlion Client screenshot [COPY] action by writing screenshots directly to the system clipboard inside the game JVM, without PowerShell or Xelun's Electron host."
+  },
+  "runtime": "agent",
+  "entry": "com.xelun.badlioncopy.CopyPlugin",
+  "configSource": "none",
+  "javaVersion": 8,
+  "launcherVersion": ">=2.1.5"
+}

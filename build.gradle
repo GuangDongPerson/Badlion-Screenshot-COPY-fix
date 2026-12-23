@@ -1,0 +1,103 @@
+plugins {
+	id "java"
+}
+
+group = "com.xelun"
+version = "1.0.1"
+
+repositories {
+	mavenCentral()
+}
+
+configurations {
+	remapTool {
+		canBeConsumed = false
+		canBeResolved = true
+	}
+}
+
+sourceSets {
+	tools {
+		java.srcDirs = ["tools/src/main/java"]
+		compileClasspath = configurations.remapTool
+		runtimeClasspath = output + configurations.remapTool
+	}
+}
+
+dependencies {
+	// ASM is bundled and then relocated by shadeReleaseJar. The injected bootstrap-visible hook keeps
+	// its org.objectweb.asm name so Badlion's loader resolves it through the same package allowlist.
+	implementation "org.ow2.asm:asm:9.7.1"
+	remapTool "org.ow2.asm:asm:9.7.1"
+	remapTool "org.ow2.asm:asm-commons:9.7.1"
+
+	testImplementation "junit:junit:4.13.2"
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = "UTF-8"
+	options.release = 8
+}
+
+tasks.withType(Test).configureEach {
+	useJUnit()
+}
+
+tasks.withType(Jar).configureEach {
+	preserveFileTimestamps = false
+	reproducibleFileOrder = true
+}
+
+jar {
+	archiveBaseName = "badlion-screenshot-copy-fix-unshaded"
+	archiveClassifier = ""
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+	manifest {
+		attributes(
+			"Implementation-Title": "Badlion Screenshot COPY fix",
+			"Implementation-Version": project.version
+		)
+	}
+
+	from {
+		configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+	} {
+		exclude "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "module-info.class"
+		include "com/xelun/**"
+		include "org/objectweb/asm/**"
+		include "plugin.json"
+	}
+}
+
+processResources {
+	inputs.property "version", project.version
+	filesMatching("plugin.json") {
+		expand(version: project.version)
+	}
+}
+
+def releaseJar = layout.buildDirectory.file(
+	"release/badlion-screenshot-copy-fix-${project.version}.jar"
+)
+
+tasks.register("shadeReleaseJar", JavaExec) {
+	dependsOn tasks.named("jar"), tasks.named("toolsClasses")
+	group = "distribution"
+	description = "Relocates bundled ASM while preserving the injected XelunScreenshotHook class."
+	classpath = sourceSets.tools.runtimeClasspath
+	mainClass = "com.xelun.badlioncopy.tools.RemapAsm"
+	inputs.file(tasks.jar.archiveFile)
+	outputs.file(releaseJar)
+	doFirst {
+		releaseJar.get().asFile.parentFile.mkdirs()
+		args(
+			tasks.jar.archiveFile.get().asFile.absolutePath,
+			releaseJar.get().asFile.absolutePath
+		)
+	}
+}
+
+tasks.named("assemble") {
+	dependsOn tasks.named("shadeReleaseJar")
+}
